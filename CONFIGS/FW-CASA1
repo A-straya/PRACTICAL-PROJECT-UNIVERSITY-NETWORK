@@ -1,7 +1,7 @@
 hostname FW-CASA1
 domain-name university.local
 enable password Astraya@2026
-passwd Enable@Astraya2026
+passwd Astraya@2026
 username admin password Astraya@2026 privilege 15
 aaa authentication ssh console LOCAL
 crypto key generate rsa modulus 2048

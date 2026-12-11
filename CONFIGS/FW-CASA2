@@ -1,0 +1,60 @@
+hostname FW-CASA2
+domain-name university.local
+enable password Astraya@2026
+passwd Astraya@2026
+username admin password Astraya@2026 privilege 15
+aaa authentication ssh console LOCAL
+crypto key generate rsa modulus 2048
+ssh version 2
+ssh 10.1.30.0 255.255.255.0 INSIDE
+ssh 10.1.99.0 255.255.255.0 INSIDE
+ssh timeout 5
+no http server enable
+icmp permit 10.1.30.0 255.255.255.0 INSIDE
+banner motd AUTHORIZED ACCESS ONLY - all activity is monitored and logged.
+logging enable
+logging timestamp
+logging trap informational
+logging host INSIDE 10.1.40.12
+ntp server 10.1.40.12
+interface GigabitEthernet1/2
+ nameif INSIDE
+ security-level 100
+ ip address 10.1.255.18 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/3
+ nameif OUTSIDE
+ security-level 0
+ ip address 172.16.16.2 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/1
+ nameif INTERFW
+ security-level 60
+ ip address 10.1.255.10 255.255.255.252
+ no shutdown
+ip verify reverse-path interface OUTSIDE
+object network OBJ-INSIDE
+ subnet 10.0.0.0 255.0.0.0
+ nat (INSIDE,OUTSIDE) dynamic interface
+route OUTSIDE 0.0.0.0 0.0.0.0 172.16.16.1 1
+route INSIDE 10.0.0.0 255.0.0.0 10.1.255.17 1
+access-list OUTSIDE-IN extended deny ip any any log
+access-group OUTSIDE-IN in interface OUTSIDE
+access-list INSIDE-IN extended permit tcp 10.0.0.0 255.0.0.0 any eq www
+access-list INSIDE-IN extended permit tcp 10.0.0.0 255.0.0.0 any eq https
+access-list INSIDE-IN extended permit udp 10.0.0.0 255.0.0.0 any eq domain
+access-list INSIDE-IN extended permit icmp 10.0.0.0 255.0.0.0 any echo
+access-list INSIDE-IN extended deny ip any any log
+access-group INSIDE-IN in interface INSIDE
+access-list INTERFW-IN extended permit icmp any any
+access-list INTERFW-IN extended deny ip any any log
+access-group INTERFW-IN in interface INTERFW
+policy-map global_policy
+ class inspection_default
+ inspect icmp
+ inspect dns
+ inspect http
+ inspect ftp
+service-policy global_policy global
+end
+write memory

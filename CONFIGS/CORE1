@@ -2,7 +2,7 @@ enable
 conf t
 hostname CORE1
 no ip domain-lookup
-ip domain-name astraya.local
+ip domain-name university.local
 service password-encryption
 service timestamps log datetime msec
 service timestamps debug datetime msec
@@ -270,3 +270,5 @@ router ospf 1
  no passive-interface Vlan900
  network 10.1.0.0 0.0.255.255 area 1
 end
+write memory 
+copy running-config startup-config 

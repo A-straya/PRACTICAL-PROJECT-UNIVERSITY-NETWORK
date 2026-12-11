@@ -1,4 +1,44 @@
-configure terminal
+enable
+conf t
+hostname CORE1
+no ip domain-lookup
+ip domain-name astraya.local
+service password-encryption
+service timestamps log datetime msec
+service timestamps debug datetime msec
+security passwords min-length 10
+enable secret Astraya@2026
+username admin privilege 15 secret Astraya@2026
+login block-for 120 attempts 3 within 60
+no cdp run
+no ip http server
+no ip http secure-server
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+crypto key generate rsa modulus 2048
+logging host 10.1.40.12
+logging trap informational
+clock timezone WET 0
+ntp server 10.1.40.12
+banner motd ^C
+AUTHORIZED ACCESS ONLY - all activity is monitored and logged.
+^C
+ip access-list standard VTY-ACL
+ permit 10.1.30.0 0.0.0.255
+ permit 10.1.99.0 0.0.0.255
+ deny any log
+line con 0
+ login local
+ logging synchronous
+ exec-timeout 5 0
+line vty 0 15
+ access-class VTY-ACL in
+ transport input ssh
+ login local
+ exec-timeout 5 0
+ip routing
+vtp mode transparent
 vlan 11
  name RESIDENCES
 vlan 12
@@ -8,110 +48,225 @@ vlan 21
 vlan 22
  name RECHERCHE
 vlan 30
- name LABS_ADMIN
+ name LAB-ADMIN
 vlan 40
- name SERVERS
+ name SERVER-FARM
 vlan 50
- name WIFI_WLC
-vlan 60
- name DMZ
+ name WIFI
 vlan 99
- name NATIVE_MGMT
-exit
-configure terminal
-ip routing
+ name MGMT
+vlan 900
+ name CORE-TRANSIT
+vlan 998
+ name PARKING
+vlan 999
+ name NATIVE-UNUSED
 spanning-tree mode rapid-pvst
 spanning-tree vlan 11,12,30,50 priority 4096
-spanning-tree vlan 21,22,40,99 priority 24576
-
-! Inter-core LACP EtherChannel (G1/0/3 - G1/0/4)
-interface range GigabitEthernet1/0/3 - 4
- switchport trunk encapsulation dot1q
- switchport trunk native vlan 99
- switchport trunk allowed vlan 11,12,21,22,30,40,50,60,99
+spanning-tree vlan 21,22,40,99,900 priority 8192
+ip access-list extended USER-IN
+ permit udp any eq bootpc any eq bootps
+ permit udp any host 10.1.40.12 eq domain
+ permit udp any host 10.1.40.12 eq ntp
+ permit tcp any host 10.1.40.13 eq www
+ permit tcp any host 10.1.40.13 eq 443
+ permit tcp any host 10.1.40.14 eq smtp
+ permit tcp any host 10.1.40.14 eq pop3
+ permit tcp any host 10.1.40.14 eq 143
+ permit icmp any 10.1.40.0 0.0.0.255 echo
+ deny ip any 10.1.99.0 0.0.0.255 log
+ deny ip any 10.1.40.0 0.0.0.255 log
+ deny ip any 10.1.30.0 0.0.0.255 log
+ deny ip any 10.2.99.0 0.0.0.255 log
+ deny ip any 10.3.99.0 0.0.0.255 log
+ permit ip any any
+ip access-list extended ADMIN-IN
+ permit ip 10.1.30.0 0.0.0.255 any
+ deny ip any any log
+ip access-list extended SERVER-IN
+ permit ip 10.1.40.0 0.0.0.255 any
+ deny ip any any log
+ip access-list extended MGMT-IN
+ permit ip 10.1.99.0 0.0.0.255 any
+ deny ip any any log
+interface Port-channel1
+ description LACP to CORE2
  switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 11,12,21,22,30,40,50,99,900
+ switchport nonegotiate
+interface range GigabitEthernet1/0/3-4
+ description LACP member to CORE2
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 11,12,21,22,30,40,50,99,900
+ switchport nonegotiate
  channel-group 1 mode active
- no shutdown
-
-! Server Farm & Distribution Trunks
 interface GigabitEthernet1/0/5
- switchport trunk encapsulation dot1q
- switchport trunk native vlan 99
+ description SRV-SW G0/1
+ switchport mode trunk
+ switchport trunk native vlan 999
  switchport trunk allowed vlan 40,99
+ switchport nonegotiate
+interface GigabitEthernet1/0/6
+ description DST-FAC G0/1
  switchport mode trunk
- no shutdown
-
-interface range GigabitEthernet1/0/6 - 10
- switchport trunk encapsulation dot1q
- switchport trunk native vlan 99
- switchport trunk allowed vlan 11,12,21,22,30,50,99
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 21,50,99
+ switchport nonegotiate
+ spanning-tree guard root
+interface GigabitEthernet1/0/7
+ description DST-RES G0/1
  switchport mode trunk
- no shutdown
-
-! WLC port (G1/0/1)
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 11,50,99
+ switchport nonegotiate
+ spanning-tree guard root
+interface GigabitEthernet1/0/8
+ description DST-LAB G0/1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 30,50,99
+ switchport nonegotiate
+ spanning-tree guard root
+interface GigabitEthernet1/0/9
+ description DST-BIB G0/1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 12,50,99
+ switchport nonegotiate
+ spanning-tree guard root
+interface GigabitEthernet1/0/10
+ description DST-REC G0/1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 22,50,99
+ switchport nonegotiate
+ spanning-tree guard root
 interface GigabitEthernet1/0/1
- switchport access vlan 50
+ description WLC-CASA
  switchport mode access
+ switchport access vlan 50
+ switchport nonegotiate
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+interface range GigabitEthernet1/0/2 , GigabitEthernet1/0/11-24 , GigabitEthernet1/1/1-4
+ description UNUSED
+ switchport mode access
+ switchport access vlan 998
+ shutdown
+interface Vlan1
+ shutdown
+interface Vlan900
+ description CORE-TRANSIT (OSPF adjacency)
+ ip address 10.1.254.1 255.255.255.252
+ ip ospf message-digest-key 1 md5 OSPF@Astraya2026
+ no ip redirects
+ no ip proxy-arp
  no shutdown
-
-! Core SVIs + HSRP (CORE1 active on 11, 12, 30, 50; standby on 21, 22, 40)
 interface Vlan11
+ description RESIDENCES
  ip address 10.1.11.2 255.255.255.0
- standby version 2
+ ip helper-address 10.1.40.11
+ ip access-group USER-IN in
+ no ip redirects
+ no ip proxy-arp
  standby 11 ip 10.1.11.1
  standby 11 priority 110
  standby 11 preempt
+ standby 11 authentication md5 key-string Hsrp@Astraya2026
  no shutdown
-
 interface Vlan12
+ description BIBLIOTHEQUE
  ip address 10.1.12.2 255.255.255.0
- standby version 2
+ ip helper-address 10.1.40.11
+ ip access-group USER-IN in
+ no ip redirects
+ no ip proxy-arp
  standby 12 ip 10.1.12.1
  standby 12 priority 110
  standby 12 preempt
+ standby 12 authentication md5 key-string Hsrp@Astraya2026
  no shutdown
-
 interface Vlan21
+ description FACULTES
  ip address 10.1.21.2 255.255.255.0
- standby version 2
+ ip helper-address 10.1.40.11
+ ip access-group USER-IN in
+ no ip redirects
+ no ip proxy-arp
  standby 21 ip 10.1.21.1
- standby 21 priority 95
+ standby 21 priority 100
  standby 21 preempt
+ standby 21 authentication md5 key-string Hsrp@Astraya2026
  no shutdown
-
 interface Vlan22
+ description RECHERCHE
  ip address 10.1.22.2 255.255.255.0
- standby version 2
+ ip helper-address 10.1.40.11
+ ip access-group USER-IN in
+ no ip redirects
+ no ip proxy-arp
  standby 22 ip 10.1.22.1
- standby 22 priority 95
+ standby 22 priority 100
  standby 22 preempt
+ standby 22 authentication md5 key-string Hsrp@Astraya2026
  no shutdown
-
 interface Vlan30
+ description LAB-ADMIN
  ip address 10.1.30.2 255.255.255.0
- standby version 2
+ ip helper-address 10.1.40.11
+ ip access-group ADMIN-IN in
+ no ip redirects
+ no ip proxy-arp
  standby 30 ip 10.1.30.1
  standby 30 priority 110
  standby 30 preempt
+ standby 30 authentication md5 key-string Hsrp@Astraya2026
  no shutdown
-
 interface Vlan40
+ description SERVER-FARM
  ip address 10.1.40.2 255.255.255.0
- standby version 2
+ ip access-group SERVER-IN in
+ no ip redirects
+ no ip proxy-arp
  standby 40 ip 10.1.40.1
- standby 40 priority 95
+ standby 40 priority 100
  standby 40 preempt
+ standby 40 authentication md5 key-string Hsrp@Astraya2026
  no shutdown
-
 interface Vlan50
+ description WIFI
  ip address 10.1.50.2 255.255.255.0
- standby version 2
+ ip helper-address 10.1.40.11
+ ip access-group USER-IN in
+ no ip redirects
+ no ip proxy-arp
  standby 50 ip 10.1.50.1
  standby 50 priority 110
  standby 50 preempt
- no shutdown
-
+ standby 50 authentication md5 key-string Hsrp@Astraya2026
+no shutdown
 interface Vlan99
+ description MGMT
  ip address 10.1.99.2 255.255.255.0
+ ip access-group MGMT-IN in
+ no ip redirects
+ no ip proxy-arp
+ standby 99 ip 10.1.99.1
+ standby 99 priority 100
+ standby 99 preempt
+ standby 99 authentication md5 key-string Hsrp@Astraya2026
  no shutdown
+router ospf 1
+ router-id 1.1.1.1
+ log-adjacency-changes
+ area 1 authentication message-digest
+ passive-interface default
+ no passive-interface Vlan900
+ network 10.1.0.0 0.0.255.255 area 1
 end

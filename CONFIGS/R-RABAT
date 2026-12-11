@@ -1,0 +1,126 @@
+hostname R-RABAT
+no ip domain-lookup
+ip domain-name university.local
+service password-encryption
+service timestamps log datetime msec
+service timestamps debug datetime msec
+security passwords min-length 10
+enable secret Astraya@2026
+username admin privilege 15 secret Astraya@2026
+login block-for 120 attempts 3 within 60
+no cdp run
+no ip http server
+no ip http secure-server
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+crypto key generate rsa modulus 2048
+logging host 10.1.40.12
+logging trap informational
+clock timezone WET 0
+ntp server 10.1.40.12
+banner motd ^C
+AUTHORIZED ACCESS ONLY - all activity is monitored and logged.
+^C
+ip access-list standard VTY-ACL
+ permit 10.1.30.0 0.0.0.255
+ permit 10.1.99.0 0.0.0.255
+ permit 10.2.99.0 0.0.0.255
+ deny any log
+line con 0
+ login local
+ logging synchronous
+ exec-timeout 5 0
+line vty 0 4
+ access-class VTY-ACL in
+ transport input ssh
+ login local
+ exec-timeout 5 0
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 2
+ lifetime 86400
+crypto ipsec transform-set TS-AES esp-aes 256 esp-sha-hmac
+crypto isakmp key IPsec@Astraya2026 address 172.16.17.2
+ip access-list extended VPN-CASA
+ permit gre host 172.16.0.6 host 172.16.17.2
+crypto map WAN-MAP 10 ipsec-isakmp
+ set peer 172.16.17.2
+ set transform-set TS-AES
+ match address VPN-CASA
+ip access-list extended WAN-IN
+ permit esp host 172.16.17.2 host 172.16.0.6
+ permit udp host 172.16.17.2 eq isakmp host 172.16.0.6 eq isakmp
+ permit icmp any any echo-reply
+ permit icmp any any unreachable
+ permit icmp any any time-exceeded
+ permit icmp any host 172.16.0.6 echo
+ deny ip any any log
+username ISP password Chap@Astraya2026
+service dhcp
+ip dhcp excluded-address 10.2.0.1 10.2.0.10
+ip dhcp excluded-address 10.2.20.1 10.2.20.10
+ip dhcp pool DATA
+ network 10.2.0.0 255.255.255.0
+ default-router 10.2.0.1
+ dns-server 10.1.40.12
+ domain-name astraya.local
+ip dhcp pool WIFI
+ network 10.2.20.0 255.255.255.0
+ default-router 10.2.20.1
+ dns-server 10.1.40.12
+ domain-name astraya.local
+interface Serial0/0/0
+ description ISP R-RABAT
+ ip address 172.16.0.6 255.255.255.252
+ encapsulation ppp
+ ppp authentication chap
+ ip access-group WAN-IN in
+ no ip redirects
+ no ip unreachables
+ crypto map WAN-MAP
+ no shutdown
+interface Tunnel1
+ description GRE to R-CASA2
+ ip address 172.16.101.2 255.255.255.252
+ tunnel source Serial0/0/0
+ tunnel destination 172.16.17.2
+ ip ospf message-digest-key 1 md5 OSPF@Astraya2026
+interface GigabitEthernet0/0
+ no ip address
+ no shutdown
+interface GigabitEthernet0/0.10
+ description DATA VLAN 10
+ encapsulation dot1Q 10
+ ip address 10.2.0.1 255.255.255.0
+ no ip redirects
+ no ip proxy-arp
+interface GigabitEthernet0/0.20
+ description WIFI VLAN 20
+ encapsulation dot1Q 20
+ ip address 10.2.20.1 255.255.255.0
+ no ip redirects
+ no ip proxy-arp
+interface GigabitEthernet0/0.99
+ description MANAGEMENT VLAN 99
+ encapsulation dot1Q 99
+ ip address 10.2.99.1 255.255.255.0
+ no ip redirects
+ no ip proxy-arp
+interface GigabitEthernet0/0.999
+ description NATIVE
+ encapsulation dot1Q 999 native
+router ospf 1
+ router-id 6.6.6.1
+ log-adjacency-changes
+ area 0 authentication message-digest
+ area 2 authentication message-digest
+ passive-interface default
+ no passive-interface Tunnel1
+ network 172.16.101.0 0.0.0.3 area 0
+ network 10.2.0.0 0.0.255.255 area 2
+ip route 0.0.0.0 0.0.0.0 172.16.0.5
+end
+write memory

@@ -1,0 +1,91 @@
+hostname SRV-SW
+no ip domain-lookup
+ip domain-name university.local
+service password-encryption
+service timestamps log datetime msec
+service timestamps debug datetime msec
+security passwords min-length 10
+enable secret Astraya@2026
+username admin privilege 15 secret Astraya@2026
+login block-for 120 attempts 3 within 60
+no cdp run
+no ip http server
+no ip http secure-server
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+crypto key generate rsa modulus 2048
+logging host 10.1.40.12
+logging trap informational
+clock timezone WET 0
+ntp server 10.1.40.12
+banner motd ^C
+AUTHORIZED ACCESS ONLY - all activity is monitored and logged.
+^C
+ip access-list standard VTY-ACL
+ permit 10.1.30.0 0.0.0.255
+ permit 10.1.99.0 0.0.0.255
+ deny any log
+line con 0
+ login local
+ logging synchronous
+ exec-timeout 5 0
+line vty 0 15
+ access-class VTY-ACL in
+ transport input ssh
+ login local
+ exec-timeout 5 0
+vtp mode transparent
+vlan 40
+ name SERVER-FARM
+vlan 99
+ name MGMT
+ vlan 998
+ name PARKING
+vlan 999
+ name NATIVE-UNUSED
+spanning-tree mode rapid-pvst
+spanning-tree portfast bpduguard default
+interface range FastEthernet0/1-4
+ switchport mode access
+ switchport access vlan 40
+ switchport nonegotiate
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+interface FastEthernet0/1
+ description SRV-DHCP
+interface FastEthernet0/2
+ description SRV-DNS/NTP/SYSLOG
+interface FastEthernet0/3
+ description SRV-WEB
+interface FastEthernet0/4
+ description SRV-MAIL
+interface GigabitEthernet0/1
+ description UPLINK to CORE1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 40,99
+ switchport nonegotiate
+interface GigabitEthernet0/2
+ description UPLINK to CORE2
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 40,99
+ switchport nonegotiate
+interface range FastEthernet0/5-24
+ description UNUSED
+ switchport mode access
+ switchport access vlan 998
+ shutdown
+interface Vlan1
+ shutdown
+interface Vlan99
+ description MANAGEMENT
+ ip address 10.1.99.20 255.255.255.0
+ no shutdown
+ip default-gateway 10.1.99.1
+end

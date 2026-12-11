@@ -1,0 +1,117 @@
+configure terminal
+vlan 11
+ name RESIDENCES
+vlan 12
+ name BIBLIOTHEQUE
+vlan 21
+ name FACULTES
+vlan 22
+ name RECHERCHE
+vlan 30
+ name LABS_ADMIN
+vlan 40
+ name SERVERS
+vlan 50
+ name WIFI_WLC
+vlan 60
+ name DMZ
+vlan 99
+ name NATIVE_MGMT
+exit
+configure terminal
+ip routing
+spanning-tree mode rapid-pvst
+spanning-tree vlan 11,12,30,50 priority 4096
+spanning-tree vlan 21,22,40,99 priority 24576
+
+! Inter-core LACP EtherChannel (G1/0/3 - G1/0/4)
+interface range GigabitEthernet1/0/3 - 4
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 11,12,21,22,30,40,50,60,99
+ switchport mode trunk
+ channel-group 1 mode active
+ no shutdown
+
+! Server Farm & Distribution Trunks
+interface GigabitEthernet1/0/5
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 40,99
+ switchport mode trunk
+ no shutdown
+
+interface range GigabitEthernet1/0/6 - 10
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 11,12,21,22,30,50,99
+ switchport mode trunk
+ no shutdown
+
+! WLC port (G1/0/1)
+interface GigabitEthernet1/0/1
+ switchport access vlan 50
+ switchport mode access
+ no shutdown
+
+! Core SVIs + HSRP (CORE1 active on 11, 12, 30, 50; standby on 21, 22, 40)
+interface Vlan11
+ ip address 10.1.11.2 255.255.255.0
+ standby version 2
+ standby 11 ip 10.1.11.1
+ standby 11 priority 110
+ standby 11 preempt
+ no shutdown
+
+interface Vlan12
+ ip address 10.1.12.2 255.255.255.0
+ standby version 2
+ standby 12 ip 10.1.12.1
+ standby 12 priority 110
+ standby 12 preempt
+ no shutdown
+
+interface Vlan21
+ ip address 10.1.21.2 255.255.255.0
+ standby version 2
+ standby 21 ip 10.1.21.1
+ standby 21 priority 95
+ standby 21 preempt
+ no shutdown
+
+interface Vlan22
+ ip address 10.1.22.2 255.255.255.0
+ standby version 2
+ standby 22 ip 10.1.22.1
+ standby 22 priority 95
+ standby 22 preempt
+ no shutdown
+
+interface Vlan30
+ ip address 10.1.30.2 255.255.255.0
+ standby version 2
+ standby 30 ip 10.1.30.1
+ standby 30 priority 110
+ standby 30 preempt
+ no shutdown
+
+interface Vlan40
+ ip address 10.1.40.2 255.255.255.0
+ standby version 2
+ standby 40 ip 10.1.40.1
+ standby 40 priority 95
+ standby 40 preempt
+ no shutdown
+
+interface Vlan50
+ ip address 10.1.50.2 255.255.255.0
+ standby version 2
+ standby 50 ip 10.1.50.1
+ standby 50 priority 110
+ standby 50 preempt
+ no shutdown
+
+interface Vlan99
+ ip address 10.1.99.2 255.255.255.0
+ no shutdown
+end

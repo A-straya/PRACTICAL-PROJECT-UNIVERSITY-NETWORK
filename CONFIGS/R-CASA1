@@ -1,0 +1,71 @@
+hostname R-CASA1
+no ip domain-lookup
+ip domain-name university.local
+service password-encryption
+service timestamps log datetime msec
+service timestamps debug datetime msec
+security passwords min-length 10
+enable secret Astraya@2026
+username admin privilege 15 secret Astraya@2026
+login block-for 120 attempts 3 within 60
+no cdp run
+no ip http server
+no ip http secure-server
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+crypto key generate rsa modulus 2048
+logging host 10.1.40.12
+logging trap informational
+clock timezone WET 0
+ntp server 10.1.40.12
+banner motd ^C
+AUTHORIZED ACCESS ONLY - all activity is monitored and logged.
+^C
+ip access-list standard VTY-ACL
+ permit 10.1.30.0 0.0.0.255
+ permit 10.1.99.0 0.0.0.255
+ deny any log
+line con 0
+ login local
+ logging synchronous
+ exec-timeout 5 0
+line vty 0 4
+ access-class VTY-ACL in
+ transport input ssh
+ login local
+ exec-timeout 5 0
+interface GigabitEthernet0/0
+ description FW-CASA2 G1/2
+ ip address 10.1.255.17 255.255.255.252
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ no shutdown
+interface GigabitEthernet0/1
+ description R-CASA2 G0/1
+ ip address 10.1.255.21 255.255.255.252
+ ip ospf message-digest-key 1 md5 OSPF@Astraya2026
+ no ip redirects
+ no ip proxy-arp
+ no shutdown
+interface GigabitEthernet0/2
+ description CORE2 G1/0/2
+ ip address 10.1.255.6 255.255.255.252
+ ip ospf message-digest-key 1 md5 OSPF@Astraya2026
+ no ip redirects
+no ip proxy-arp
+ no shutdown
+router ospf 1
+ router-id 3.3.3.3
+ log-adjacency-changes
+ area 0 authentication message-digest
+ area 1 authentication message-digest
+ passive-interface default
+ no passive-interface GigabitEthernet0/1
+ no passive-interface GigabitEthernet0/2
+ network 10.1.255.4 0.0.0.3 area 1
+ network 10.1.255.20 0.0.0.3 area 0
+ip route 0.0.0.0 0.0.0.0 10.1.255.18
+end
+write memory

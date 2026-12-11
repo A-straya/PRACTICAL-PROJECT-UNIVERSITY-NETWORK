@@ -50,3 +50,52 @@ spanning-tree mode rapid-pvst
 spanning-tree portfast bpduguard default
 ip dhcp snooping
 ip dhcp snooping vlan 11,50
+no ip dhcp snooping information option
+ip arp inspection vlan 11,50
+ip arp inspection validate src-mac dst-mac ip
+interface FastEthernet0/1
+ description UPLINK to DST-RES F0/1
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 11,50,99
+ switchport nonegotiate
+ ip dhcp snooping trust
+ ip arp inspection trust
+interface FastEthernet0/2
+ description PC RES-PC1
+ switchport mode access
+ switchport access vlan 11
+ switchport nonegotiate
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ ip dhcp snooping limit rate 15
+ storm-control broadcast level 20
+interface FastEthernet0/3
+ description ACCESS POINT
+ switchport mode access
+ switchport access vlan 50
+ switchport nonegotiate
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ ip dhcp snooping limit rate 15
+interface range FastEthernet0/4-24 , GigabitEthernet0/1-2
+ description UNUSED
+ switchport mode access
+ switchport access vlan 998
+ shutdown
+interface Vlan1
+ shutdown
+interface Vlan99
+ description MANAGEMENT
+ ip address 10.1.99.34 255.255.255.0
+ no shutdown
+ip default-gateway 10.1.99.1
+end

@@ -1,4 +1,4 @@
-hostname ACC-BIB1
+hostname ACC-bib1
 no ip domain-lookup
 ip domain-name university.local
 service password-encryption
